@@ -1,0 +1,48 @@
+# Publishes a release when VERSION changes on main, after the Test workflow
+# passed on that same commit:
+#   - GitHub release vX.Y.Z (notes generated from merged pull requests)
+#   - moves the major tag vX to it, so `uses: downbeat-hq/ping-action@v1`
+#     picks up fixes
+# Nothing happens if vX.Y.Z already exists. To release: raise VERSION in a
+# pull request and merge it.
+name: Release
+on:
+  workflow_run:
+    workflows: [Test]
+    types: [completed]
+    branches: [main]
+permissions:
+  contents: write
+concurrency:
+  group: release
+  cancel-in-progress: false
+jobs:
+  release:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          fetch-depth: 0
+      - name: Release if VERSION is new
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          version=$(tr -d ' \n' < VERSION)
+          if ! [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::VERSION must be X.Y.Z, got '$version'"; exit 1
+          fi
+          tag="v$version"
+          major="v${version%%.*}"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "$tag already released; nothing to do."; exit 0
+          fi
+          gh release create "$tag" --target "$SHA" --title "$tag" --generate-notes
+          git fetch --tags --force
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -f "$major" "$tag"
+          git push -f origin "refs/tags/$major"
+          echo "Released $tag; $major now points to it." >> "$GITHUB_STEP_SUMMARY"
