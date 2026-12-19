@@ -1,0 +1,50 @@
+name: Downbeat ping
+description: Report a GitHub Actions job to a Downbeat check, so a scheduled workflow that fails or stops running alerts you.
+author: Downbeat
+branding:
+  icon: activity
+  color: red
+inputs:
+  ping-url:
+    description: The check's ping address. Keep it in a secret, such as secrets.DOWNBEAT_PING_URL.
+    required: true
+  status:
+    description: >
+      What to report: start, success, failure, cancelled, skipped, log, or an
+      exit code from 0 to 255. Pass job.status in a final step that runs with
+      if: always().
+    required: false
+    default: success
+  message:
+    description: Optional text sent with the ping, such as a progress line for log or a summary for success. Downbeat keeps the first 10 KB.
+    required: false
+    default: ''
+  metrics:
+    description: Optional values for the check's assertions, one name:number per line, such as rows:1200.
+    required: false
+    default: ''
+  run-id:
+    description: Ties the start and finish pings of one run together. Defaults to the workflow run id and attempt.
+    required: false
+    default: ''
+  run-url:
+    description: Link shown with the ping in Downbeat. Defaults to this workflow run's page.
+    required: false
+    default: ''
+  fail-on-error:
+    description: Fail the step when Downbeat cannot be reached. By default a failed ping only warns, so monitoring never breaks your pipeline.
+    required: false
+    default: 'false'
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: bash "$GITHUB_ACTION_PATH/ping.sh"
+      env:
+        DOWNBEAT_PING_URL: ${{ inputs.ping-url }}
+        DOWNBEAT_STATUS: ${{ inputs.status }}
+        DOWNBEAT_MESSAGE: ${{ inputs.message }}
+        DOWNBEAT_METRICS: ${{ inputs.metrics }}
+        DOWNBEAT_RUN_ID: ${{ inputs.run-id }}
+        DOWNBEAT_RUN_URL: ${{ inputs.run-url }}
+        DOWNBEAT_FAIL_ON_ERROR: ${{ inputs.fail-on-error }}

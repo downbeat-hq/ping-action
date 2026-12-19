@@ -1,0 +1,72 @@
+name: Test
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: shellcheck
+        run: shellcheck ping.sh test/run.sh
+      - name: actionlint
+        run: |
+          bash <(curl -fsSL https://raw.githubusercontent.com/rhysd/actionlint/main/scripts/download-actionlint.bash)
+          ./actionlint -color
+  script:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+      - run: ./test/run.sh
+  # The action itself, as a workflow uses it, against a fake Downbeat.
+  action:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Start a fake Downbeat
+        shell: bash
+        run: |
+          echo "LOG=$RUNNER_TEMP/pings.jsonl" >> "$GITHUB_ENV"
+          LOG="$RUNNER_TEMP/pings.jsonl"
+          python test/fake_downbeat.py 18766 "$LOG" > /dev/null 2>&1 &
+          for _ in $(seq 50); do curl -s -o /dev/null -X POST http://127.0.0.1:18766/ && break; sleep 0.2; done
+          : > "$LOG"
+      - uses: ./
+        with:
+          ping-url: http://127.0.0.1:18766/ping/AbCdEfGhIjKlMnOpQrStUv
+          status: start
+      - uses: ./
+        with:
+          ping-url: http://127.0.0.1:18766/ping/AbCdEfGhIjKlMnOpQrStUv
+          status: log
+          message: step 1 of 2
+      - if: always()
+        uses: ./
+        with:
+          ping-url: http://127.0.0.1:18766/ping/AbCdEfGhIjKlMnOpQrStUv
+          status: ${{ job.status }}
+          metrics: |
+            rows:1200
+      - name: Check what arrived
+        shell: bash
+        run: |
+          cat "$LOG"
+          python test/check_log.py "$LOG"
+      - name: A wrong address warns but does not fail the job
+        uses: ./
+        with:
+          ping-url: http://127.0.0.1:18766/ping/UNKNOWNKEYxxxxxxxxxx
