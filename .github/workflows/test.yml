@@ -9,7 +9,7 @@ jobs:
   lint:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: shellcheck
         run: shellcheck ping.sh test/run.sh
       - name: actionlint
@@ -18,21 +18,23 @@ jobs:
           ./actionlint -color
   script:
     strategy:
+      fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - run: ./test/run.sh
   # The action itself, as a workflow uses it, against a fake Downbeat.
   action:
     strategy:
+      fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.13'
       - name: Start a fake Downbeat
@@ -70,8 +72,8 @@ jobs:
           [ "$rid" = "${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" ] || { echo "rid: $rid"; exit 1; }
           url=$(jq -r '.query.run_url[0]' "$LOG" | tr -d '\r' | sort -u)
           [ "$url" = "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" ] || { echo "run_url: $url"; exit 1; }
-          [ "$(jq -r 'select(.path|endswith("/log")) | .body' "$LOG" | tr -d '\r')" = "step 1 of 2" ] || { echo "log body"; exit 1; }
-          [ "$(jq -c 'select(.path|endswith("/0")) | .query.metric' "$LOG" | tr -d '\r')" = '["rows:1200"]' ] || { echo "metrics"; exit 1; }
+          [ "$(jq -r 'select((.path|split("/")|last) == "log") | .body' "$LOG" | tr -d '\r')" = "step 1 of 2" ] || { echo "log body"; exit 1; }
+          [ "$(jq -c 'select((.path|split("/")|last) == "0") | .query.metric' "$LOG" | tr -d '\r')" = '["rows:1200"]' ] || { echo "metrics"; exit 1; }
       - name: A wrong address warns but does not fail the job
         uses: ./
         with:
