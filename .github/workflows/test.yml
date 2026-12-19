@@ -65,15 +65,7 @@ jobs:
         shell: bash
         run: |
           cat "$LOG"
-          want="/ping/AbCdEfGhIjKlMnOpQrStUv/start /ping/AbCdEfGhIjKlMnOpQrStUv/log /ping/AbCdEfGhIjKlMnOpQrStUv/0"
-          got=$(jq -r .path "$LOG" | tr -d '\r' | xargs)
-          [ "$got" = "$want" ] || { echo "paths: got '$got', want '$want'"; exit 1; }
-          rid=$(jq -r '.query.rid[0]' "$LOG" | tr -d '\r' | sort -u)
-          [ "$rid" = "${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" ] || { echo "rid: $rid"; exit 1; }
-          url=$(jq -r '.query.run_url[0]' "$LOG" | tr -d '\r' | sort -u)
-          [ "$url" = "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" ] || { echo "run_url: $url"; exit 1; }
-          [ "$(jq -r 'select((.path|split("/")|last) == "log") | .body' "$LOG" | tr -d '\r')" = "step 1 of 2" ] || { echo "log body"; exit 1; }
-          [ "$(jq -c 'select((.path|split("/")|last) == "0") | .query.metric' "$LOG" | tr -d '\r')" = '["rows:1200"]' ] || { echo "metrics"; exit 1; }
+          python test/check_log.py "$LOG"
       - name: A wrong address warns but does not fail the job
         uses: ./
         with:
