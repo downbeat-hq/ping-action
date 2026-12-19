@@ -75,6 +75,12 @@ The action is a thin wrapper around `curl`. The check page in Downbeat also
 has copy-and-paste snippets for GitHub Actions and GitLab CI that need nothing
 but `curl`.
 
+## Releasing
+
+Raise `VERSION` (X.Y.Z) in a pull request and merge it. Once the Test
+workflow passes on main, the Release workflow creates the GitHub release
+`vX.Y.Z` and moves the major tag (`v1`) to it. Workflows pin `@v1`.
+
 ## License
 
 Apache 2.0
