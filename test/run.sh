@@ -59,7 +59,7 @@ b=$(last '.query.pid[0]')
 check "each ping has an id of its own" "yes" "$([[ "$a" != null && "$b" != null && "$a" != "$b" ]] && echo yes || echo "$a $b")"
 n=$(wc -l <"$log")
 ping DOWNBEAT_PING_URL="http://127.0.0.1:$port/ping/LOSTANSWERxxxxxxxxxxxx" >/dev/null
-check "a lost answer is tried again" "$((n + 2))" "$(wc -l <"$log")"
+check "a lost answer is tried again" "$((n + 2))" "$(($(wc -l <"$log")))"
 check "with the same id" "1" "$(tail -n2 "$log" | jq -r '.query.pid[0]' | sort -u | grep -vc null)"
 
 # Problems warn and exit 0 unless fail-on-error is true.
