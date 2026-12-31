@@ -71,14 +71,14 @@ while IFS= read -r m; do
 	[[ -z "$m" ]] && continue
 	query+=("metric=$(urlencode "$m")")
 done <<<"${DOWNBEAT_METRICS:-}"
+# curl's retries send the same id again, so Downbeat stores the ping once also
+# when only its answer was lost.
+query+=("pid=$(date +%s)-$$-$RANDOM$RANDOM")
 
-target="$url$path"
-if ((${#query[@]})); then
-	target+="?$(
-		IFS='&'
-		echo "${query[*]}"
-	)"
-fi
+target="$url$path?$(
+	IFS='&'
+	echo "${query[*]}"
+)"
 
 answer=$(mktemp)
 trap 'rm -f "$answer"' EXIT

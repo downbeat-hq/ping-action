@@ -9,6 +9,8 @@ LOG = sys.argv[2]
 
 
 class Handler(BaseHTTPRequestHandler):
+    lost = False
+
     def do_POST(self):
         body = self.rfile.read(int(self.headers.get("Content-Length") or 0)).decode()
         u = urlsplit(self.path)
@@ -19,6 +21,11 @@ class Handler(BaseHTTPRequestHandler):
             self.send_response(404)
             self.end_headers()
             self.wfile.write(b"unknown ping key\n")
+            return
+        if "LOSTANSWER" in u.path and not Handler.lost:
+            Handler.lost = True  # stored, but the job never hears of it
+            self.send_response(502)
+            self.end_headers()
             return
         self.send_response(200)
         self.end_headers()

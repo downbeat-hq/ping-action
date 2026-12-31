@@ -53,6 +53,15 @@ check "custom run_url encoded" "https://ci.example.com/x?a=1&b=2" "$(last '.quer
 ping DOWNBEAT_PING_URL="$base/" >/dev/null
 check "trailing slash" "/ping/AbCdEfGhIjKlMnOpQrStUv/0" "$(last .path)"
 
+a=$(last '.query.pid[0]')
+ping >/dev/null
+b=$(last '.query.pid[0]')
+check "each ping has an id of its own" "yes" "$([[ "$a" != null && "$b" != null && "$a" != "$b" ]] && echo yes || echo "$a $b")"
+n=$(wc -l <"$log")
+ping DOWNBEAT_PING_URL="http://127.0.0.1:$port/ping/LOSTANSWERxxxxxxxxxxxx" >/dev/null
+check "a lost answer is tried again" "$((n + 2))" "$(($(wc -l <"$log")))"
+check "with the same id" "1" "$(tail -n2 "$log" | jq -r '.query.pid[0]' | sort -u | grep -vc null)"
+
 # Problems warn and exit 0 unless fail-on-error is true.
 for case in "DOWNBEAT_STATUS=bogus" "DOWNBEAT_STATUS=256" "DOWNBEAT_PING_URL=" "DOWNBEAT_PING_URL=https://example.com/nope"; do
 	n=$(wc -l <"$log")
